@@ -1,0 +1,380 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TITAN AI Assistant</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle, #09213d, #020711 75%);
+  color: #00d9ff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 25px 15px;
+}
+
+h1 {
+  margin-top: 35px;
+  font-size: 42px;
+  letter-spacing: 12px;
+  text-shadow: 0 0 25px #00d9ff;
+}
+
+.subtitle {
+  letter-spacing: 4px;
+  font-size: 12px;
+  color: #9beaff;
+}
+
+.circle {
+  width: 210px;
+  height: 210px;
+  border: 3px solid #00d9ff;
+  border-radius: 50%;
+  margin: 55px auto 35px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 65px;
+  box-shadow: 0 0 35px #008cff,
+              inset 0 0 30px #008cff;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 60px #00d9ff,
+                inset 0 0 45px #008cff;
+  }
+}
+
+button {
+  background: #00cfff;
+  color: #00111e;
+  border: none;
+  padding: 17px 27px;
+  border-radius: 35px;
+  font-size: 15px;
+  font-weight: bold;
+  margin: 8px;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(.95);
+}
+
+#status {
+  margin-top: 30px;
+  color: #a5edff;
+  overflow-wrap: anywhere;
+}
+
+#response {
+  color: white;
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 25px auto;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: #739eb5;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>TITAN</h1>
+
+<p class="subtitle">PERSONAL AI VOICE ASSISTANT</p>
+
+<div class="circle">◉</div>
+
+<button onclick="startTitan()">ACTIVATE TITAN</button>
+<button onclick="stopTitan()">STOP</button>
+
+<p id="status">TITAN SYSTEM STANDBY</p>
+
+<p id="response">Awaiting your command, Sir.</p>
+
+<p class="note">VOICE SYSTEM VERSION 4.0</p>
+
+<script>
+
+const statusText = document.getElementById("status");
+const responseText = document.getElementById("response");
+
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+let recognition = null;
+let isActive = false;
+let isStarting = false;
+let isSpeaking = false;
+let manuallyStopped = false;
+
+function speak(text) {
+
+  if (!window.speechSynthesis) {
+    responseText.innerText = text;
+    statusText.innerText = "VOICE OUTPUT NOT SUPPORTED";
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  isSpeaking = true;
+  responseText.innerText = text;
+  statusText.innerText = "TITAN SPEAKING, SIR...";
+
+  const speech = new SpeechSynthesisUtterance(text);
+
+  speech.lang = "en-IN";
+  speech.rate = 0.9;
+  speech.pitch = 0.9;
+  speech.volume = 1;
+
+  speech.onend = function() {
+    isSpeaking = false;
+
+    if (!isActive) {
+      statusText.innerText = "TITAN READY, SIR";
+    }
+  };
+
+  speech.onerror = function(event) {
+    isSpeaking = false;
+    statusText.innerText = "SPEECH ERROR: " + event.error;
+  };
+
+  window.speechSynthesis.speak(speech);
+}
+
+if (SpeechRecognition) {
+
+  recognition = new SpeechRecognition();
+
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onstart = function() {
+    isActive = true;
+    isStarting = false;
+    statusText.innerText = "LISTENING TO YOU, SIR...";
+    responseText.innerText = "I am listening...";
+  };
+
+  recognition.onresult = function(event) {
+
+    let transcript = "";
+    let finalResult = false;
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+
+      transcript += event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        finalResult = true;
+      }
+    }
+
+    responseText.innerText = "You said: " + transcript;
+
+    if (finalResult) {
+      processCommand(transcript.toLowerCase().trim());
+    }
+  };
+
+  recognition.onerror = function(event) {
+
+    isActive = false;
+    isStarting = false;
+
+    statusText.innerText = "VOICE ERROR: " + event.error;
+
+    const errors = {
+      "not-allowed": "Please allow microphone permission.",
+      "service-not-allowed": "Speech service is blocked.",
+      "network": "Speech recognition network error. Check internet.",
+      "no-speech": "No speech detected. Please try again.",
+      "audio-capture": "Microphone is not available.",
+      "aborted": "Voice recognition was stopped.",
+      "language-not-supported": "Language is not supported."
+    };
+
+    responseText.innerText =
+      errors[event.error] || "Recognition error: " + event.error;
+  };
+
+  recognition.onend = function() {
+
+    isActive = false;
+    isStarting = false;
+
+    if (!isSpeaking) {
+      statusText.innerText = "TITAN READY, SIR";
+    }
+  };
+
+  recognition.onnomatch = function() {
+    responseText.innerText =
+      "Sorry Sir, I could not understand your command.";
+  };
+
+} else {
+
+  statusText.innerText = "VOICE RECOGNITION NOT SUPPORTED";
+
+  responseText.innerText =
+    "Please use a browser that supports Speech Recognition.";
+}
+
+function startTitan() {
+
+  if (!recognition) {
+    statusText.innerText = "VOICE SYSTEM UNAVAILABLE";
+    return;
+  }
+
+  if (isActive || isStarting) {
+    statusText.innerText = "ALREADY LISTENING, SIR";
+    return;
+  }
+
+  manuallyStopped = false;
+  isStarting = true;
+
+  try {
+
+    statusText.innerText = "STARTING TITAN...";
+    responseText.innerText = "Please speak now, Sir.";
+
+    recognition.start();
+
+  } catch (error) {
+
+    isStarting = false;
+
+    if (error.name === "InvalidStateError") {
+
+      isActive = true;
+
+      statusText.innerText = "TITAN IS ALREADY ACTIVE";
+      responseText.innerText =
+        "Please wait, Sir. TITAN is already listening.";
+
+    } else {
+
+      statusText.innerText = "START ERROR: " + error.name;
+      responseText.innerText = error.message;
+    }
+  }
+}
+
+function stopTitan() {
+
+  manuallyStopped = true;
+
+  if (recognition && (isActive || isStarting)) {
+    try {
+      recognition.stop();
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+  }
+
+  isActive = false;
+  isStarting = false;
+  isSpeaking = false;
+
+  statusText.innerText = "TITAN STANDBY";
+  responseText.innerText = "Standing by, Sir.";
+}
+
+function processCommand(command) {
+
+  if (command.includes("hello") ||
+      command.includes("hi") ||
+      command.includes("namaste")) {
+
+    speak("Hello Sir. TITAN is online. How may I assist you?");
+
+  }
+
+  else if (command.includes("time") ||
+           command.includes("samay")) {
+
+    speak("Sir, the current time is " +
+      new Date().toLocaleTimeString());
+
+  }
+
+  else if (command.includes("date") ||
+           command.includes("today")) {
+
+    speak("Sir, today's date is " +
+      new Date().toDateString());
+
+  }
+
+  else if (command.includes("your name") ||
+           command.includes("who are you")) {
+
+    speak("I am TITAN, your personal voice assistant, Sir.");
+
+  }
+
+  else if (command.includes("how are you")) {
+
+    speak("All systems are functioning perfectly, Sir.");
+
+  }
+
+  else if (command.includes("joke")) {
+
+    speak("Why did the computer go to the doctor? Because it had a virus.");
+
+  }
+
+  else if (command.includes("thank you") ||
+           command.includes("thanks")) {
+
+    speak("You are welcome, Sir. Always ready to assist.");
+
+  }
+
+  else if (command.includes("goodbye") ||
+           command.includes("stop")) {
+
+    speak("Goodbye Sir. TITAN standing by.");
+
+  }
+
+  else {
+
+    speak("Sorry Sir. I do not know that command yet.");
+
+  }
+}
+
+</script>
+
+</body>
+</html>
